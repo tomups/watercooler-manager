@@ -15,6 +15,13 @@ from watercooler_manager.app import WaterCoolerManager
 from watercooler_manager.settings import Settings
 
 
+class FakeAdapter:
+    def __init__(self, devices=None):
+        self.devices = devices or []
+
+    async def get_connected_devices(self):
+        return self.devices
+
 class FakeClient:
     def __init__(self, device=None, disconnected_callback=None):
         self.is_connected = False
@@ -264,6 +271,7 @@ class DeviceTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(await self.device.is_connected())
 
     async def test_subscription_failure_cleans_up(self):
+        self.device.adapter = FakeAdapter()
         self.client.start_notify = AsyncMock(side_effect=RuntimeError('subscribe failed'))
         with self.assertRaisesRegex(RuntimeError, 'subscribe failed'):
             await self.connect_fake()
