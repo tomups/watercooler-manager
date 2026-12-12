@@ -151,11 +151,15 @@ class WaterCoolerManager:
             self.tray.busy = True
             self.tray.refresh()
             try:
-                self.tray.show_notification("Scanning for CoolingSystem device...")
-                devices = await self.device.get_device_list()
+                self.tray.show_notification("Scanning for connected CoolingSystem device...")
+                devices = await self.device.get_connected_device_list()
                 if not devices:
-                    self.tray.show_notification("CoolingSystem device not found")
-                    return
+                    self.tray.show_notification("Scanning for CoolingSystem device...")
+                    devices = await self.device.get_device_list()
+                    if not devices:
+                        self.tray.show_notification("CoolingSystem device not found")
+                        return
+                
                 target = devices[0]
                 await self.device.connect(target.uuid)
                 await self.apply_current_settings()

@@ -4,7 +4,7 @@ import time
 from contextlib import suppress
 from typing import Optional, List
 
-from bleak import BleakScanner, BleakClient
+from bleak import BleakScanner, BleakClient, BleakAdapter
 from .models import DeviceInfo, LCTDeviceModel
 from .enums import PumpVoltage, RGBState, Commands, NordicUART
 
@@ -114,9 +114,22 @@ class WaterCoolingDevice:
         self._clear_status()
         self._firmware_received.clear()
         self._meter_received.clear()
-        device = await BleakScanner.find_device_by_address(device_uuid)
-        if not device:
-            raise RuntimeError("Device not found")
+
+        # Attempt to find the device in the list of already connected devices first.
+        adapter = await BleakAdapter.get()
+        devices = await adapter.get_connected_devices()
+        device = next((d for d in devices if d.address == device_uuid), None)
+        if device:
+            print(f"Found connected device: {device.name} ({device.address})")
+        # If the device is not already connected, scan for it.
+        else:
+            print(f"Attempting to connect to device with UUID: {device_uuid}")
+            client = BleakClient(device_uuid, disconnected_callback=self._disconnected)
+
+            device = await BleakScanner.find_device_by_address(device_uuid)
+            if not device:
+                raise RuntimeError("Device not found")
+        
         self.client = BleakClient(device, disconnected_callback=self._disconnected)
         client = self.client
 
@@ -187,6 +200,18 @@ class WaterCoolingDevice:
             if model.lower() in name.lower():
                 return model
         return None
+
+    async def get_connected_device_list(self) -> List[DeviceInfo]:
+        result = []
+        adapter = await BleakAdapter.get()
+        devices = await adapter.get_connected_devices()
+        for device in devices:
+            name = device.name
+            if await self.device_model_from_name(name):
+                info = DeviceInfo()
+                info.uuid, info.name, info.rssi = device.address, name, 0
+                result.append(info)
+        return result
 
     async def get_device_list(self) -> List[DeviceInfo]:
         devices = await BleakScanner.discover(return_adv=True)
