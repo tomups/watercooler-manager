@@ -228,6 +228,9 @@ class DeviceTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_lct22002_captured_firmware_response(self):
         # Captured from an LCT22002 running firmware 2.0.0.4.
+        with patch('watercooler_manager.device.BleakAdapter.get', new_callable=AsyncMock) as get_adapter:
+            get_adapter.return_value.get_connected_devices = AsyncMock(
+                return_value=None)
         await self.connect_fake(b'MCU F/W Version: 2.0.0.4')
         self.assertEqual(self.device.firmware_version, 'MCU F/W Version: 2.0.0.4')
         self.assertTrue(self.device._firmware_received.is_set())
