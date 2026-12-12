@@ -15,6 +15,13 @@ from watercooler_manager.app import WaterCoolerManager
 from watercooler_manager.settings import Settings
 
 
+class FakeAdapter:
+    def __init__(self, devices=None):
+        self.devices = devices or []
+
+    async def get_connected_devices(self):
+        return self.devices
+
 class FakeClient:
     def __init__(self, device=None, disconnected_callback=None):
         self.is_connected = False
@@ -215,15 +222,17 @@ class DeviceTests(unittest.IsolatedAsyncioTestCase):
             await self.device.connect('address')
 
     async def test_handshake_subscribes_before_query(self):
-        await self.connect_fake()
-        self.assertEqual(self.client.events[:2], [('notify', NordicUART.CHAR_RX), ('write', b'sw')])
-        self.assertEqual(self.device.firmware_version, 'CoolingSystem FW V2.0.0.4')
+        with patch('watercooler_manager.device.BleakAdapter.get', return_value=FakeAdapter()):
+            await self.connect_fake()
+            self.assertEqual(self.client.events[:2], [('notify', NordicUART.CHAR_RX), ('write', b'sw')])
+            self.assertEqual(self.device.firmware_version, 'CoolingSystem FW V2.0.0.4')
 
     async def test_lct22002_captured_firmware_response(self):
         # Captured from an LCT22002 running firmware 2.0.0.4.
-        await self.connect_fake(b'MCU F/W Version: 2.0.0.4')
-        self.assertEqual(self.device.firmware_version, 'MCU F/W Version: 2.0.0.4')
-        self.assertTrue(self.device._firmware_received.is_set())
+        with patch('watercooler_manager.device.BleakAdapter.get', return_value=FakeAdapter()):
+            await self.connect_fake(b'MCU F/W Version: 2.0.0.4')
+            self.assertEqual(self.device.firmware_version, 'MCU F/W Version: 2.0.0.4')
+            self.assertTrue(self.device._firmware_received.is_set())
 
     async def test_lct22002_captured_compact_meter_responses(self):
         await self.device.write_pump_mode()
@@ -258,24 +267,28 @@ class DeviceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(self.device.firmware_version)
 
     async def test_firmware_timeout_preserves_control(self):
-        await self.connect_fake(None)
-        self.assertIsNone(self.device.firmware_version)
-        await self.device.write_fan_mode(50)
-        self.assertTrue(await self.device.is_connected())
+        with patch('watercooler_manager.device.BleakAdapter.get', return_value=FakeAdapter()):
+            await self.connect_fake(None)
+            self.assertIsNone(self.device.firmware_version)
+            await self.device.write_fan_mode(50)
+            self.assertTrue(await self.device.is_connected())
 
     async def test_subscription_failure_cleans_up(self):
-        self.client.start_notify = AsyncMock(side_effect=RuntimeError('subscribe failed'))
-        with self.assertRaisesRegex(RuntimeError, 'subscribe failed'):
-            await self.connect_fake()
-        self.assertIsNone(self.device.client)
-        self.assertFalse(self.client.is_connected)
+        with patch('watercooler_manager.device.BleakAdapter.get', return_value=FakeAdapter()):
+            self.device.adapter = FakeAdapter()
+            self.client.start_notify = AsyncMock(side_effect=RuntimeError('subscribe failed'))
+            with self.assertRaisesRegex(RuntimeError, 'subscribe failed'):
+                await self.connect_fake()
+            self.assertIsNone(self.device.client)
+            self.assertFalse(self.client.is_connected)
 
     async def test_late_notifications_from_old_connection_are_ignored(self):
-        await self.connect_fake()
-        old_callback = self.client.callback
-        await self.device.disconnect()
-        old_callback(None, b'CoolingSystem FW V9.9')
-        self.assertIsNone(self.device.firmware_version)
+        with patch('watercooler_manager.device.BleakAdapter.get', return_value=FakeAdapter()):
+            await self.connect_fake()
+            old_callback = self.client.callback
+            await self.device.disconnect()
+            old_callback(None, b'CoolingSystem FW V9.9')
+            self.assertIsNone(self.device.firmware_version)
 
     async def test_unexpected_disconnect_clears_status(self):
         self.device.on_disconnect = Mock()

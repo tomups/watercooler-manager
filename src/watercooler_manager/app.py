@@ -31,7 +31,7 @@ class WaterCoolerManager:
             on_autoconnect_settings=self.handle_autoconnect_settings,
             on_exit=self.exit_app,
             settings=self.settings,
-            version=version if version is not None else "v2.0.1",
+            version=version if version is not None else "v2.0.2",
             on_priming=lambda: self._submit(self.start_priming()),
             on_cancel_priming=lambda: self._submit(self.cancel_priming()),
             on_standby=lambda: self._submit(self.set_standby(not self.tray.standby)),
@@ -151,11 +151,15 @@ class WaterCoolerManager:
             self.tray.busy = True
             self.tray.refresh()
             try:
-                self.tray.show_notification("Scanning for CoolingSystem device...")
-                devices = await self.device.get_device_list()
+                self.tray.show_notification("Scanning for connected CoolingSystem device...")
+                devices = await self.device.get_connected_device_list()
                 if not devices:
-                    self.tray.show_notification("CoolingSystem device not found")
-                    return
+                    self.tray.show_notification("Scanning for CoolingSystem device...")
+                    devices = await self.device.get_device_list()
+                    if not devices:
+                        self.tray.show_notification("CoolingSystem device not found")
+                        return
+                
                 target = devices[0]
                 await self.device.connect(target.uuid)
                 await self.apply_current_settings()

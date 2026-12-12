@@ -1,11 +1,11 @@
 [project]
 name = "watercooler-manager"
-version = "2.0.1"
+version = "2.0.2"
 description = "Utility to manage LCT21001 / LCT22002 laptop water coolers"
 readme = "README.md"
 requires-python = ">=3.11,<3.15"
 dependencies = [
-    "bleak>=3.0.2,<4",
+    "bleak>=3.1.0,<4",
     "pillow>=12,<13",
     "pystray>=0.19.5,<0.20",
     "winshell>=0.6,<0.7; sys_platform == 'win32'",
